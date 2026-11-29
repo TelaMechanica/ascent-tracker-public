@@ -57,3 +57,14 @@ The standalone widget stops an active candidate build when its launcher
 closes the parent pipe, or after a 20-minute build deadline. Build cancellation
 does not cancel an in-progress firmware write. Use a fresh output directory
 after cancellation, and preserve any relevant local compile log.
+
+## Windows reproducibility result
+
+Two builds in separate output directories with fresh core caches produced
+identical application bytes. The [build receipt](crowpanel-reproducibility.json)
+records the image SHA-256 and fingerprints for the installed tools, core and
+libraries used in the repeat. The launcher checks tool and library versions.
+The receipt provides a byte-level reference for this specific environment.
+
+The matching candidate remains outside the flash allowlist. The repeat used no
+receiver, attached board or flash command.

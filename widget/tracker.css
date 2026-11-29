@@ -1,0 +1,59 @@
+:root {
+  color-scheme: dark;
+  --canvas: #060707;
+  --surface: #121313;
+  --raised: #181919;
+  --text: #e9e5dc;
+  --muted: #aaa69d;
+  --line: #3a3a37;
+  --control: #77736c;
+  --action: #ff5a1f;
+  background: var(--canvas);
+  color: var(--text);
+  font: 0.875rem/1.5 "Segoe UI", Arial, sans-serif;
+}
+:root[data-theme="day"] {
+  color-scheme: light;
+  --canvas: #d9d5cc;
+  --surface: #f1ede4;
+  --raised: #e5e0d6;
+  --text: #0a0a0a;
+  --muted: #57534c;
+  --line: #b7b1a6;
+  --control: #706b63;
+}
+body { margin: 0; }
+main { max-width: 54rem; padding: clamp(1rem, 4vw, 1.5rem); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+h1 { flex: 1; margin: 0; font-size: 1.4rem; }
+h1, h2 { font-family: Bahnschrift, "Arial Narrow", "Segoe UI", sans-serif; }
+p { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; background: var(--surface); }
+th { background: var(--raised); }
+th, td { padding: .65rem .5rem; border-bottom: 1px solid var(--line); text-align: left; }
+td:first-child { overflow-wrap: anywhere; }
+th:last-child, td:last-child { text-align: right; white-space: nowrap; }
+td:last-child { font-family: "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+section { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+h2 { font-size: 1.1rem; }
+.controls { display: grid; grid-template-columns: max-content minmax(0, 25rem); gap: .5rem 1rem; align-items: center; }
+select, input, button {
+  min-width: 0;
+  border: 1px solid var(--control);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: .45rem .6rem;
+}
+:where(select, input, button):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+button:not(:disabled) { cursor: pointer; }
+#aat-flash button:not(:disabled) { background: var(--action); color: #0a0a0a; border-color: #0a0a0a; font-weight: 700; }
+fieldset.controls { margin: 0; padding: 0; border: 0; }
+fieldset button { grid-column: 2; justify-self: start; }
+#aat-preview { max-width: 23rem; margin-top: 1rem; border: 1px solid var(--control); padding: 1rem; background: #161616; color: #fff; }
+#aat-preview[data-theme="light"] { background: #fff; color: #161616; }
+@media (max-width: 32rem) {
+  .controls { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  fieldset button { grid-column: auto; }
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tracker</title>
+<link rel="stylesheet" href="/tracker.css">
+<main>
+  <header>
+    <h1>Tracker</h1>
+    <label for="view-theme">View theme</label>
+    <select id="view-theme">
+      <option value="night">Night</option>
+      <option value="day">Day</option>
+    </select>
+  </header>
+  <p id="status" role="status">Reading source feed…</p>
+  <table id="sources" hidden>
+    <thead><tr><th scope="col">Source</th><th scope="col">Protocol</th><th scope="col">Last seen</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <section aria-labelledby="aat-heading">
+    <h2 id="aat-heading">AAT display preview</h2>
+    <div class="controls">
+      <label for="aat-target">Target</label>
+      <select id="aat-target">
+        <option value="CrowPanel DIE01021S">Elecrow CrowPanel DIE01021S (ESP32-S3)</option>
+      </select>
+      <label for="aat-theme">Display theme</label>
+      <select id="aat-theme">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+    </div>
+    <div id="aat-preview" data-theme="dark">Waiting for Sources</div>
+    <form id="aat-flash" hidden>
+      <p>Firmware <strong id="aat-image"></strong></p>
+      <fieldset class="controls">
+        <label for="aat-port">Serial port</label>
+        <input id="aat-port" name="port" pattern="[Cc][Oo][Mm][1-9][0-9]*" required>
+        <label for="aat-address">Board address</label>
+        <input id="aat-address" name="address" maxlength="17"
+               pattern="(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}" required>
+        <button type="submit">Flash AAT firmware</button>
+      </fieldset>
+      <p id="aat-flash-status" role="status"></p>
+    </form>
+  </section>
+</main>
+<script src="/tracker.js" defer></script>
+</html>

@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+mkdir -p /tmp/esp
+( set -C; printf 'tracker:%s\n' "$$" > /tmp/esp/lock ) || exit 1
+release() {
+    if [ "$(cat /tmp/esp/lock 2>/dev/null)" = "tracker:$$" ]; then
+        rm -f /tmp/esp/lock
+    fi
+}
+trap release EXIT
+trap 'exit 1' HUP INT TERM
+i=0
+while [ "$i" -lt 50 ]; do
+    busy=0
+    for pid in $(pidof GlassesUI || true); do
+        if ls -l "/proc/$pid/fd" 2>/dev/null | grep -q ' -> /dev/ttyS0$'; then
+            busy=1
+        fi
+    done
+    if [ "$busy" -eq 0 ]; then
+        /usrdata/ascent/widgets/tracker/tracker-ingress
+        exit $?
+    fi
+    i=$((i+1))
+    sleep 0.1
+done
+echo 'GlassesUI did not release the panel UART' >&2
+exit 1

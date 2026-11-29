@@ -14,6 +14,7 @@ FILES = (
     'docs/tracker-widget.md',
     'host/bridge.py',
     'host/cot_xml.py',
+    'host/max_widget.py',
     'host/receiver_ingress.py',
     'host/requirements.txt',
     'host/tak_identity.py',
@@ -25,18 +26,21 @@ FILES = (
     'widget/tracker.js',
 )
 
-FLASH_FILES = ('host/aat_flash.py', 'host/aat_flash_plan.py', 'host/requirements-aat.txt')
+AAT_FILES = (
+    'host/aat_flash.py', 'host/aat_flash_plan.py', 'host/requirements-aat.txt',
+    'docs/crowpanel-build.md', 'tools/build_crowpanel.py',
+    'firmware/MatcWire/MatcFrame.h', 'firmware/MatcWire/MatcPanel.h',
+    'firmware/MatcWire/MatcSourceList.h', 'firmware/MatcWire/MatcWire.h',
+    'firmware/MatcWire/library.properties', 'firmware/crowpanel/crowpanel.ino',
+)
 
 
 MAX_INSTALLER = 'receiver/install-max.sh'
 CROWPANEL_IMAGE = 'firmware/crowpanel/tracker-crowpanel-playback-r2.bin'
 CONSOLIDATED_FILES = (
-    'docs/max-runtime-notices.txt', 'host/max_widget.py',
+    'docs/max-runtime-notices.txt',
     'host/requirements-aat-win-x64.txt', MAX_INSTALLER,
     'receiver/S99ztracker', 'receiver/uart-session',
-    'firmware/MatcWire/MatcFrame.h', 'firmware/MatcWire/MatcPanel.h',
-    'firmware/MatcWire/MatcSourceList.h', 'firmware/MatcWire/MatcWire.h',
-    'firmware/MatcWire/library.properties', 'firmware/crowpanel/crowpanel.ino',
     'firmware/max_panel/PanelDisplay.h', 'firmware/max_panel/max_panel.ino',
 )
 BENCH_ASSETS = (
@@ -75,7 +79,7 @@ def git(*args):
 
 def build(output, revision, include_aat_flash=False, consolidated=None):
     commit = git('rev-parse', '--verify', '--end-of-options', revision + '^{commit}').decode().strip()
-    files = FILES + FLASH_FILES if include_aat_flash or consolidated else FILES
+    files = FILES + AAT_FILES if include_aat_flash or consolidated else FILES
     if consolidated:
         files += CONSOLIDATED_FILES
     payload = {name: git('show', f'{commit}:{name}') for name in files}

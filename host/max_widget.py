@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import time
 
+from widget_status import CLOCK_STATE, SCHEMA
+
 CLOCK_FLOOR = 1767225600
 STATUS = "exec cat /tmp/ascent-tracker/status.json"
 BUNDLE = Path(__file__).resolve().parents[1]
@@ -24,20 +26,38 @@ def install_max(ssh):
     subprocess.run([*ssh, script.decode("utf-8")], input=data, check=True)
 
 
-
 def receiver_command(clock_sync, epoch):
-    if not clock_sync or epoch < CLOCK_FLOOR:
-        return STATUS
+    repair = ""
+    if clock_sync and epoch >= CLOCK_FLOOR:
+        repair = f"""
+    hook=/etc/init.d/S99ztracker
+    if [ -x "$hook" ] && busybox date -u -s @{epoch} >/dev/null; then
+        busybox hwclock -w -u || true
+        "$hook" start >/dev/null || true
+    fi
+"""
     return f"""
 set -e
-hook=/etc/init.d/S99ztracker
-if [ -x "$hook" ] && [ "$(date -u +%s)" -lt {CLOCK_FLOOR} ]; then
-    busybox date -u -s @{epoch} >/dev/null
-    busybox hwclock -w -u || true
-    "$hook" start >/dev/null
+if [ "$(date -u +%s)" -lt {CLOCK_FLOOR} ]; then
+    {repair}
+    if [ "$(date -u +%s)" -lt {CLOCK_FLOOR} ]; then
+        printf '%s\\n' '{{"schema":"{CLOCK_STATE}"}}'
+        exit 0
+    fi
 fi
 {STATUS}
 """
+
+
+def normalize_status(status, *, now):
+    document = json.loads(status)
+    if not isinstance(document, dict):
+        return None
+    if document.get("schema") == CLOCK_STATE:
+        return json.dumps({"schema": CLOCK_STATE, "observed_at": now}).encode()
+    if document.get("schema") == SCHEMA:
+        return status
+    return None
 
 
 def main():
@@ -66,8 +86,8 @@ def main():
                 stderr=subprocess.DEVNULL,
                 timeout=6,
             )
-            document = json.loads(status)
-            if isinstance(document, dict) and document.get("schema") == "ascent.tracker.sources.v1":
+            status = normalize_status(status, now=time.time())
+            if status is not None:
                 for target in args.status:
                     pending = target.with_suffix(".mirror-tmp")
                     pending.write_bytes(status)

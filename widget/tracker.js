@@ -13,8 +13,9 @@ function render({state, sources}) {
   const description = visible ? '' : {
     observed: 'Waiting for sources',
     stale: 'Source feed is stale',
+    waiting_for_clock: 'Receiver clock is invalid. Tracker is waiting for valid time.',
     unavailable: 'Source feed unavailable',
-  }[state];
+  }[state] || 'Source feed unavailable';
   if (statusLine.textContent !== description) statusLine.textContent = description;
   statusLine.hidden = visible;
   table.hidden = !visible;
@@ -99,3 +100,33 @@ flashForm.addEventListener('submit', async event => {
 checkFlashAvailability();
 
 refresh();
+
+const buildPanel = document.querySelector('#aat-build');
+const buildButton = document.querySelector('#aat-build-candidate');
+const buildStatus = document.querySelector('#aat-build-status');
+fetch('/aat/build').then(response => response.json()).then(result => {
+  buildPanel.hidden = result.available !== true;
+}).catch(() => { buildPanel.hidden = true; });
+buildButton.addEventListener('click', async () => {
+  buildButton.disabled = true;
+  buildStatus.textContent = 'Building AAT candidate…';
+  try {
+    const response = await fetch('/aat/build', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: '{}',
+    });
+    if (!response.ok) {
+      buildStatus.textContent = response.status === 409
+        ? 'Another AAT operation is active. Try again after it completes.'
+        : 'Build failed. Check the local build output.';
+      return;
+    }
+    const candidate = await response.json();
+    buildStatus.textContent = `Candidate verified offline. SHA-256 ${candidate.sha256}. Flash approval is required.`;
+  } catch {
+    buildStatus.textContent = 'Build result unavailable. Check the local build output.';
+  } finally {
+    buildButton.disabled = false;
+  }
+});

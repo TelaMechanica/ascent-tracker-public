@@ -34,6 +34,8 @@ runtime and boot hook and refuses an existing installation.
 
 Run the monitor next to the view or point its output at the AC+ save folder.
 The clock handoff repairs a default-date boot using the PC clock over SSH.
+With clock sync disabled, the monitor reports an invalid receiver clock without
+changing it. Expired observations revert to stale instead of reusing prior rows.
 Cold power loss reset the bench MAX clock to 2017. Standalone cold startup
 still requires a valid time source. Stop the service before a manual panel
 update to release the shared UART.

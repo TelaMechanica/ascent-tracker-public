@@ -12,6 +12,7 @@ MAX_ROWS = 100
 MAX_STATUS_BYTES = 256 * 1024
 MAX_STATUS_AGE_SECONDS = 5
 SCHEMA = 'ascent.tracker.sources.v1'
+CLOCK_STATE = 'ascent.tracker.waiting-for-clock.v1'
 
 
 class WidgetStatus:
@@ -61,17 +62,20 @@ def read_status(path, *, now=None):
         status = json.loads(data)
     except (OSError, ValueError, RecursionError):
         return unavailable
-    if not isinstance(status, dict) or status.get('schema') != SCHEMA:
+    if not isinstance(status, dict) or status.get('schema') not in (SCHEMA, CLOCK_STATE):
         return unavailable
     observed = status.get('observed_at')
     rows = status.get('sources')
     if (type(observed) not in (int, float) or abs(observed) > 1e12
             or not math.isfinite(observed)
-            or not isinstance(rows, list) or len(rows) > MAX_ROWS):
+            or (status['schema'] == SCHEMA and
+                (not isinstance(rows, list) or len(rows) > MAX_ROWS))):
         return unavailable
     age = (time.time() if now is None else now) - observed
     if not 0 <= age <= MAX_STATUS_AGE_SECONDS:
         return {'state': 'stale', 'sources': []}
+    if status['schema'] == CLOCK_STATE:
+        return {'state': 'waiting_for_clock', 'sources': []}
     ids = set()
     sources = []
     for row in rows:

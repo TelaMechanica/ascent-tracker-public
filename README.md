@@ -12,7 +12,8 @@ and CrowPanel firmware are maintained here with the widget.
 - **Standalone monitor ZIP** — extract it, then run
   `python host/widget_server.py tracker-status.json` and open the printed local URL.
   Point it at an existing Tracker status feed. The monitor uses the Python
-  standard library.
+  standard library. For a MAX with Tracker already installed, the included
+  status mirror can show an invalid receiver clock without changing it.
 
 The public SDK catalog does not start the monitor or deploy the receiver.
 The monitor runs independently of AC and AC+. See the
@@ -29,5 +30,8 @@ compiler can also run `tests/source-row-test.cpp`. These checks use synthetic
 data. They do not qualify hardware, standalone cold boot, or receiver output.
 
 Build the catalog package with `python tools/build_sdk_preview.py tracker-sdk-preview.zip`.
+Use the [CrowPanel build recipe](docs/crowpanel-build.md) for offline AAT candidates
+from the command line or the standalone widget.
+
 Build the monitor from a committed source revision with
 `python tools/build_tracker_widget.py tracker-standalone.zip`.

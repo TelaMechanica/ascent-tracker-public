@@ -66,6 +66,53 @@ class WidgetStatusTest(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_build_uses_only_fixed_host_configuration_and_never_flashes(self):
+        calls = []
+        with ThreadingHTTPServer(('127.0.0.1', 0), TrackerHandler) as server:
+            with self.subTest('disabled by default'):
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                base = f'http://127.0.0.1:{server.server_port}'
+
+                def request(origin=base, values=None):
+                    fields = {} if values is None else values
+                    return urlopen(Request(base + '/aat/build', json.dumps(fields).encode(),
+                                           {'Origin': origin, 'Content-Type': 'application/json'}),
+                                   timeout=3)
+
+                try:
+                    with urlopen(base + '/aat/build', timeout=3) as response:
+                        self.assertFalse(json.load(response)['available'])
+                    with self.assertRaises(HTTPError) as refused:
+                        request()
+                    self.assertEqual(refused.exception.code, 404)
+                    refused.exception.close()
+
+                    def build(fields):
+                        calls.append(fields)
+                        return {'sha256': 'a' * 64, 'flash_authorized': False}
+
+                    server.build = build
+                    server.flash_lock = Lock()
+                    for origin, values, status in (
+                            ('https://example.com', {}, 403),
+                            (base, {'path': 'unreviewed'}, 400)):
+                        with self.assertRaises(HTTPError) as refused:
+                            request(origin, values)
+                        self.assertEqual(refused.exception.code, status)
+                        refused.exception.close()
+                    with server.flash_lock:
+                        with self.assertRaises(HTTPError) as refused:
+                            request()
+                        self.assertEqual(refused.exception.code, 409)
+                        refused.exception.close()
+                    with request() as response:
+                        self.assertFalse(json.load(response)['flash_authorized'])
+                    self.assertEqual(calls, [{}])
+                finally:
+                    server.shutdown()
+                    thread.join()
+
     def test_flash_requires_same_origin_and_explicit_host_enablement(self):
         recorded = []
         with ThreadingHTTPServer(('127.0.0.1', 0), TrackerHandler) as server:

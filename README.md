@@ -24,6 +24,7 @@ for the bench evidence, open limits, and approved AAT endpoint.
 
 ## Development
 
+Install the pinned dependencies with `python -m pip install -r host/requirements.txt`.
 From this directory, run `PYTHONPATH=host python -m unittest discover -s tests`
 for offline host checks. A C++ host
 compiler can also run `tests/source-row-test.cpp`. These checks use synthetic

@@ -1,5 +1,8 @@
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -29,3 +32,24 @@ class ClockStatusTests(unittest.TestCase):
         row = b'{"schema":"ascent.tracker.sources.v1","observed_at":100,"sources":[]}'
         self.assertEqual(normalize_status(row, now=500), row)
         self.assertIsNone(normalize_status(b'{"schema":"unknown"}', now=500))
+
+    @unittest.skipUnless(shutil.which('sh'), 'requires a POSIX shell')
+    def test_read_only_receiver_command_distinguishes_clock_from_source_data(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            date = root / 'date'
+            date.write_text('#!/bin/sh\nprintf "%s\\n" "$FIXTURE_EPOCH"\n')
+            date.chmod(0o700)
+            cat = root / 'cat'
+            observation = {'schema': 'ascent.tracker.sources.v1',
+                           'observed_at': CLOCK_FLOOR, 'sources': []}
+            cat.write_text(f"#!/bin/sh\nprintf '%s\\n' '{json.dumps(observation)}'\n")
+            cat.chmod(0o700)
+            command = receiver_command(False, CLOCK_FLOOR)
+            for epoch, expected in ((CLOCK_FLOOR - 1, {'schema': CLOCK_STATE}),
+                                    (CLOCK_FLOOR, observation)):
+                result = subprocess.check_output(['sh', '-c', command], env={
+                    **os.environ, 'PATH': f"{root}{os.pathsep}{os.environ['PATH']}",
+                    'FIXTURE_EPOCH': str(epoch),
+                })
+                self.assertEqual(json.loads(result), expected)

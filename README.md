@@ -1,8 +1,16 @@
 # ASCENT Tracker
 
-Tracker is a standalone ASCENT widget for viewing receiver source status. The
-monitor runs on the PC and serves its UI on loopback. The MAX receiver component
-and CrowPanel firmware are maintained here with the widget.
+Tracker is a standalone ASCENT widget that drives an **antenna tracker** from live
+flight telemetry. It ingests aircraft position from several sources — **CRSF** (the
+VRX telemetry link), **CoT** (Cursor-on-Target / TAK), and **MAVLink** — normalizes
+them into one source table, and emits **MAVLink** position output to keep an antenna
+tracker pointed at the aircraft. The on-PC monitor serves a loopback UI that shows
+each live source (name, protocol, last-seen age); the MAX receiver component and the
+CrowPanel antenna-tracker panel firmware are maintained here with the widget.
+
+Like every ASCENT widget it is self-contained — its own loopback host server and its
+own `widget/` UI — and the base application (Ascent Control / Ascent Control+) only
+scans, moves and loads/unloads it.
 
 ## Downloads
 

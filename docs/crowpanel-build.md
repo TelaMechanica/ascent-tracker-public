@@ -26,7 +26,8 @@ python tools/build_crowpanel.py --libraries pinned-libraries candidate
 
 The output directory must be new. The tool emits the candidate app image and
 a JSON receipt with the board settings, tool versions, and SHA-256. The compiler
-remaps local paths, and the exporter refuses images containing local account,
+remaps local paths and uses a fresh core cache for each output. The exporter
+refuses images containing local account,
 computer, or home-path markers. The compile uses a fixed source date. It retains
 the compile log and esptool image report locally. Treat those logs, binary
 dependencies, and candidate images as separate publication inputs

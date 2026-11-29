@@ -84,6 +84,7 @@ def build(cli, esptool, library_root, output):
                                 (library_root, '/tracker/libraries'),
                                 (build_dir, '/tracker/build'))
     command = [cli, 'compile', '--fqbn', FQBN, '--build-path', str(build_dir),
+               '--build-cache-path', str(output / 'core-cache'),
                '--build-property', f'compiler.c.extra_flags={remap}',
                '--build-property', f'compiler.cpp.extra_flags={remap}',
                '--library', str(ROOT / 'firmware' / 'MatcWire')]

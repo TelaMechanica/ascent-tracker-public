@@ -20,6 +20,8 @@ class CrowPanelBuildTests(unittest.TestCase):
             def compile_candidate(command, **kwargs):
                 self.assertEqual(command[:4], ['cli', 'compile', '--fqbn', builder.FQBN])
                 target = Path(command[command.index('--build-path') + 1])
+                self.assertEqual(Path(command[command.index('--build-cache-path') + 1]),
+                                 target.parent / 'core-cache')
                 target.mkdir()
                 data = bytearray(32)
                 data[0] = 0xe9

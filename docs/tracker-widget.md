@@ -45,9 +45,12 @@ one space and ending in a newline, to /usrdata/ascent/widgets/tracker/position.c
 Then stop and start the service. The default is identity forwarding.
 
 The CrowPanel image contains the corrected Play and Stop controls. On Windows
+The approval file is local-only and contains the operator-approved board address.
+The browser selection and the serial readback must both match that approval.
+Keep this file outside all repositories and packages.
 with the reviewed flash dependencies, launch the guarded writer:
 
-    python host/widget_server.py tracker-status.json --aat-application firmware/crowpanel/tracker-crowpanel-playback-r2.bin --aat-backups tracker-aat-recovery
+    python host/widget_server.py tracker-status.json --aat-application firmware/crowpanel/tracker-crowpanel-playback-r2.bin --aat-backups tracker-aat-recovery --aat-approved-board local-aat-board.txt
 
 MAX panel source is included. A MAX panel image requires the correct AAT peer
 and separate board qualification. Verify cold startup and downstream position

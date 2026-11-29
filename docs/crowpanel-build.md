@@ -52,3 +52,8 @@ the reviewed flash list or the separately selected flash image.
 
 Public Widget Manager can discover the SDK preview. Its trusted host still
 needs integration for in-app Build and Flash.
+
+The standalone widget stops an active candidate build when its launcher
+closes the parent pipe, or after a 20-minute build deadline. Build cancellation
+does not cancel an in-progress firmware write. Use a fresh output directory
+after cancellation, and preserve any relevant local compile log.

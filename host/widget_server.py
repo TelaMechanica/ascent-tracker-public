@@ -2,9 +2,13 @@
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
+from time import monotonic
 from uuid import uuid4
 
 from widget_status import read_status
@@ -15,6 +19,38 @@ ASSETS = {
     '/tracker.css': ('tracker.css', 'text/css'),
     '/tracker.js': ('tracker.js', 'text/javascript'),
 }
+
+
+def run_build(command, closing, *, timeout=1200):
+    """Run the offline builder in an owned process group with bounded cleanup."""
+    if closing.is_set():
+        raise TimeoutError('Tracker is closing')
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True,
+                          start_new_session=os.name != 'nt') as child:
+        deadline = monotonic() + timeout
+        while not closing.is_set():
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                break
+            try:
+                output, _ = child.communicate(timeout=min(0.25, remaining))
+            except subprocess.TimeoutExpired:
+                continue
+            if child.returncode:
+                raise subprocess.CalledProcessError(child.returncode, command)
+            return json.loads(output)
+        try:
+            if os.name == 'nt':
+                taskkill = Path(os.environ['SystemRoot']) / 'System32' / 'taskkill.exe'
+                subprocess.run([str(taskkill), '/PID', str(child.pid), '/T', '/F'],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=5, check=True)
+            else:
+                os.killpg(child.pid, signal.SIGKILL)
+        except (KeyError, OSError, subprocess.SubprocessError):
+            if child.poll() is None:
+                child.kill()
+        raise TimeoutError('Tracker build stopped before completion')
 
 
 class TrackerHandler(BaseHTTPRequestHandler):
@@ -109,6 +145,7 @@ def main():
                         help='Stop accepting requests when the parent closes stdin')
     parser.add_argument('--aat-application', type=Path)
     parser.add_argument('--aat-backups', type=Path)
+    parser.add_argument('--aat-approved-board', type=Path)
     parser.add_argument('--aat-build-output', type=Path)
     parser.add_argument('--aat-build-libraries', type=Path)
     parser.add_argument('--arduino-cli', default='arduino-cli')
@@ -118,14 +155,23 @@ def main():
         parser.error('Provide both the AAT build output and pinned library folder')
     if args.aat_build_output and args.aat_build_output.exists():
         parser.error('Choose a new AAT build output directory')
-    if bool(args.aat_application) != bool(args.aat_backups):
-        parser.error('Provide both the AAT application and recovery folder')
+    flash_inputs = (args.aat_application, args.aat_backups, args.aat_approved_board)
+    if any(flash_inputs) and not all(flash_inputs):
+        parser.error('Provide the AAT application, recovery folder, and local board approval file')
     if args.aat_application:
         from aat_flash import board_address, flash_port, flash_tools
         from aat_flash_plan import APPLICATION_CAPACITY, reviewed_image
 
         with args.aat_application.open('rb') as stream:
             application = stream.read(APPLICATION_CAPACITY + 1)
+        try:
+            with args.aat_approved_board.open('r', encoding='ascii') as approval:
+                value = approval.read(33)
+                if len(value) > 32:
+                    raise ValueError('Board approval is too long')
+                approved_address = board_address(value.strip())
+        except (OSError, ValueError):
+            parser.error('The local AAT board approval file is missing or invalid')
         try:
             _, image_name = reviewed_image(application)
             flash_tools()
@@ -134,23 +180,24 @@ def main():
         args.aat_backups.mkdir(parents=True, exist_ok=True)
 
         def flash(fields):
+            if board_address(fields['address']) != approved_address:
+                raise ValueError('The chosen board does not match the local approval')
             backup = args.aat_backups / f'aat-app0-{uuid4().hex}.bin'
             return flash_port(fields['port'], model=fields['model'],
-                              expected_mac=board_address(fields['address']),
+                              expected_mac=approved_address,
                               application=application, backup=backup)
+    closing = Event()
     with ThreadingHTTPServer(('127.0.0.1', args.port), TrackerHandler) as server:
         server.status_file = args.status_file
         if args.aat_build_output:
-            from subprocess import check_output
 
             def build_candidate(_fields):
                 builder = ASSET_ROOT.parent / 'tools' / 'build_crowpanel.py'
-                output = check_output([
+                return run_build([
                     sys.executable, '-B', str(builder), '--arduino-cli', args.arduino_cli,
                     '--esptool', args.esptool, '--libraries', str(args.aat_build_libraries),
                     str(args.aat_build_output),
-                ], text=True)
-                return json.loads(output)
+                ], closing)
 
             server.build = build_candidate
         if args.aat_build_output or args.aat_application:
@@ -163,11 +210,15 @@ def main():
             def watch_parent():
                 while sys.stdin.buffer.read(1):
                     pass
+                closing.set()
                 server.shutdown()
 
             Thread(target=watch_parent, daemon=True).start()
         print(f'http://127.0.0.1:{server.server_port}/', flush=True)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            closing.set()
 
 
 if __name__ == '__main__':

@@ -106,6 +106,15 @@ class WidgetStatusTest(unittest.TestCase):
                             request()
                         self.assertEqual(refused.exception.code, 409)
                         refused.exception.close()
+                    def timed_out(_fields):
+                        raise TimeoutError('Fixture build missed its deadline')
+
+                    server.build = timed_out
+                    with self.assertRaises(HTTPError) as failed:
+                        request()
+                    self.assertEqual(failed.exception.code, 500)
+                    failed.exception.close()
+                    server.build = build
                     with request() as response:
                         self.assertFalse(json.load(response)['flash_authorized'])
                     self.assertEqual(calls, [{}])
@@ -175,6 +184,9 @@ class WidgetStatusTest(unittest.TestCase):
         host = Path(__file__).resolve().parents[1] / 'host'
         image = self.path.with_name('fixture.bin')
         image.write_bytes(b'fixture')
+        approval = self.path.with_name('approved-board.txt')
+        address = ':'.join(f'{byte:02x}' for byte in (2, 0, 0, 0, 0, 1))
+        approval.write_text(address + '\n')
         marker = self.path.with_name('writing')
         gate = self.path.with_name('finish')
         fixture = """
@@ -201,15 +213,23 @@ widget_server.main()
 """
         command = [sys.executable, '-c', fixture, str(host), str(marker), str(gate),
                    str(self.path), '--parent-pipe', '--aat-application', str(image),
-                   '--aat-backups', str(self.path.parent / 'backups')]
+                   '--aat-backups', str(self.path.parent / 'backups'),
+                   '--aat-approved-board', str(approval)]
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True) as child:
             try:
                 url = child.stdout.readline().strip()
-                request = Request(url + 'aat/flash',
-                                  json.dumps({'port': 'COM3', 'model': 'CrowPanel DIE01021S',
-                                              'address': ':'.join(f'{byte:02x}' for byte in (2, 0, 0, 0, 0, 1))}).encode(),
-                                  {'Origin': url.rstrip('/'), 'Content-Type': 'application/json'})
+                def flash_request(selected):
+                    return Request(url + 'aat/flash', json.dumps({
+                        'port': 'COM3', 'model': 'CrowPanel DIE01021S', 'address': selected,
+                    }).encode(), {'Origin': url.rstrip('/'), 'Content-Type': 'application/json'})
+
+                with self.assertRaises(HTTPError) as refused:
+                    urlopen(flash_request(address[:-1] + '2'), timeout=3)
+                self.assertEqual(refused.exception.code, 400)
+                refused.exception.close()
+                self.assertFalse(marker.exists())
+                request = flash_request(address)
                 from concurrent.futures import ThreadPoolExecutor
 
                 def send():

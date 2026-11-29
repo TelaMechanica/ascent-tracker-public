@@ -42,3 +42,10 @@ class CrowPanelBuildTests(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             builder.build('cli', 'inspector', root, output)
                         self.assertFalse((output / 'Tracker-CrowPanel-candidate.bin').exists())
+
+    def test_private_build_markers_are_rejected_before_candidate_delivery(self):
+        with patch.object(builder.getpass, 'getuser', return_value='fixture-user'):
+            with self.assertRaises(ValueError):
+                builder.reject_local_identifiers('fixture-user'.encode('utf-16le'))
+        with self.assertRaises(ValueError):
+            builder.reject_local_identifiers(b'/'.join((b'C:', b'Users', b'LocalOnly', b'probe.cpp')))

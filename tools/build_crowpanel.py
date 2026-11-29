@@ -1,10 +1,13 @@
 """Compile a CrowPanel AAT candidate without accessing a board."""
 import argparse
+import getpass
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 
@@ -20,6 +23,7 @@ LIBRARIES = {
 FQBN = ('esp32:esp32:esp32s3:FlashMode=dio,FlashSize=8M,PSRAM=opi,'
         'PartitionScheme=default_8MB,CDCOnBoot=default')
 APP_LIMIT = 0x300000
+SOURCE_DATE_EPOCH = '1767225600'
 
 
 def run(args):
@@ -42,6 +46,27 @@ def selected_libraries(root):
     return selected
 
 
+def compiler_path_flags(*mappings):
+    flags = []
+    for directory, label in mappings:
+        directory = directory.resolve()
+        for source in dict.fromkeys((str(directory), directory.as_posix())):
+            if any(character in source for character in '"\r\n='):
+                raise ValueError('The build input path cannot be safely remapped')
+            flags.append(f'"-ffile-prefix-map={source}={label}"')
+    return ' '.join(flags)
+
+
+def reject_local_identifiers(data):
+    folded = data.lower()
+    for token in (getpass.getuser(), socket.gethostname()):
+        if len(token) >= 4 and any(token.lower().encode(codec) in folded
+                                   for codec in ('utf-8', 'utf-16le', 'utf-16be')):
+            raise ValueError('Candidate image contains a local account or computer identifier')
+    if re.search(rb'[a-z]:[\\/]users[\\/]|/(?:home|mnt)/[^\x00\s]+', folded):
+        raise ValueError('Candidate image contains a local home path')
+
+
 def build(cli, esptool, library_root, output):
     if not re.search(rf'\bVersion:\s*{re.escape(CLI_VERSION)}\b', run([cli, 'version'])):
         raise ValueError(f'Expected Arduino CLI {CLI_VERSION}')
@@ -54,13 +79,21 @@ def build(cli, esptool, library_root, output):
     output.mkdir()
     log = output / 'compile.log'
     build_dir = output / 'build'
+    remap = compiler_path_flags((Path.home(), '/tracker/toolchain'),
+                                (ROOT, '/tracker/source'),
+                                (library_root, '/tracker/libraries'),
+                                (build_dir, '/tracker/build'))
     command = [cli, 'compile', '--fqbn', FQBN, '--build-path', str(build_dir),
+               '--build-property', f'compiler.c.extra_flags={remap}',
+               '--build-property', f'compiler.cpp.extra_flags={remap}',
                '--library', str(ROOT / 'firmware' / 'MatcWire')]
     for path in libraries.values():
         command.extend(['--library', str(path)])
     command.append(str(ROOT / 'firmware' / 'crowpanel'))
     with log.open('x', encoding='utf-8') as stream:
-        subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True)
+        env = {**os.environ, 'SOURCE_DATE_EPOCH': SOURCE_DATE_EPOCH}
+        subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT,
+                       check=True, cwd=ROOT, env=env)
     compiled = build_dir / 'crowpanel.ino.bin'
     data = compiled.read_bytes()
     if not 24 < len(data) <= APP_LIMIT or data[0] != 0xe9 or data[8:10] != b'\x09\0':
@@ -71,10 +104,12 @@ def build(cli, esptool, library_root, output):
     if not re.search(r'(?im)^Checksum:.*\(valid\)', info) or not re.search(
             r'(?im)^Validation hash:.*\(valid\)', info):
         raise ValueError('The application checksum or appended validation hash was not confirmed')
+    reject_local_identifiers(data)
     image = output / 'Tracker-CrowPanel-candidate.bin'
     shutil.copyfile(compiled, image)
     receipt = {'board': 'CrowPanel DIE01021S', 'fqbn': FQBN, 'arduino_cli': CLI_VERSION,
                'core': CORE_VERSION, 'esptool': ESPTOOL_VERSION, 'libraries': LIBRARIES,
+               'source_date_epoch': int(SOURCE_DATE_EPOCH),
                'image': image.name, 'bytes': len(data), 'sha256': sha256(data).hexdigest(),
                'flash_authorized': False}
     (output / 'candidate.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')

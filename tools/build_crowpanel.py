@@ -96,7 +96,7 @@ def build(cli, esptool, library_root, output):
                        check=True, cwd=ROOT, env=env)
     compiled = build_dir / 'crowpanel.ino.bin'
     data = compiled.read_bytes()
-    if not 24 < len(data) <= APP_LIMIT or data[0] != 0xe9 or data[8:10] != b'\x09\0':
+    if not 24 < len(data) <= APP_LIMIT or data[0] != 0xe9 or data[12:14] != b'\x09\0':
         raise ValueError('Compiler output is not an ESP32-S3 application within the app0 capacity')
     info = run([esptool, '--chip', 'esp32s3', 'image_info', '--version', '2', str(compiled)])
     with (output / 'image-info.txt').open('x', encoding='utf-8') as stream:

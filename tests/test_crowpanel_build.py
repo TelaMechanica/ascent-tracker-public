@@ -23,7 +23,7 @@ class CrowPanelBuildTests(unittest.TestCase):
                 target.mkdir()
                 data = bytearray(32)
                 data[0] = 0xe9
-                data[8:10] = b'\x09\0'
+                data[12:14] = b'\x09\0'
                 (target / 'crowpanel.ino.bin').write_bytes(data)
 
             for inspection, expected in (

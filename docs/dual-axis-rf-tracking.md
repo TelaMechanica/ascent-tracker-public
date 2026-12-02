@@ -39,6 +39,10 @@ require a fresh explicit arm for RF/HYBRID after interruption.
 
 ## Measurement inventory
 
+The [MAX 19.2.17 producer trace and capture decoder](max-rf-qos-source.md)
+identify the stock periodic Ground feed as the primary headless RF input.
+The following RPC snapshot inventory provides complementary context.
+
 The shared [AC decoder](https://github.com/TelaMechanica/ascent-control/blob/main/runtime/vendor_rf_telemetry.py)
 and AC+ decoder expose a manual read-only GET DEBUG_RF snapshot (0x0100006b).
 Two 11-byte prefixes in the 216-byte response represent local ground and peer

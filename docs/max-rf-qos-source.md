@@ -226,3 +226,18 @@ copy at 0xa7940–0xa797c can suppress Sky B by project. A Ground B value of zer
 therefore cannot establish whether the physical receive chain is disabled,
 at a valid gain code, or affected by baseband behavior. Bench each Ground
 chain independently.
+
+### Annotate deliberate link loss
+
+For a link-loss capture, pass an annotation object with a `loss_events`
+array. Each event has a `label`, the externally observed `lost` and
+`restored` timestamps, and an exclusive `end` timestamp for observing
+recovery. Use the same Unix seconds clock as the capture. The object can
+also include a `trials` array in the settled-probe format above.
+
+The report counts records still satisfying the preliminary RF checks
+during the known outage and reports the last such receipt. It also shows
+the first failing check after loss and the first candidate after restoration.
+No records during an outage are reported separately from a record with an
+explicit invalid signal. The external annotations and receipt timestamps
+measure observed behavior and cannot establish an internal baseband timestamp.

@@ -47,11 +47,42 @@ def summarize(samples):
     }
 
 
+def rf_candidate(row):
+    return (row["baseband_connected_raw"] == 1
+            and row["ground_tx_frequency_khz"] != 0
+            and row["sky_tx_frequency_khz"] != 0)
+
+
+def analyze_loss(samples, event):
+    lost, restored, end = (timestamp(event[key]) for key in ("lost", "restored", "end"))
+    if not lost < restored < end:
+        raise ValueError("Expected ordered loss, restoration and end timestamps")
+    during = [(at, row) for at, row in samples if lost <= at < restored]
+    after = [(at, row) for at, row in samples if restored <= at < end]
+    invalid = next((at for at, row in during if not rf_candidate(row)), None)
+    recovered = next((at for at, row in after if rf_candidate(row)), None)
+    false_valid = [at for at, row in during if rf_candidate(row)]
+    return {
+        "label": event["label"],
+        "records_during_loss": len(during),
+        "records_after_restoration": len(after),
+        "candidate_records_during_loss": len(false_valid),
+        "last_candidate_during_loss_ms": float(1000 * (false_valid[-1] - lost)) if false_valid else None,
+        "first_invalid_after_loss_ms": float(1000 * (invalid - lost)) if invalid is not None else None,
+        "first_candidate_after_restoration_ms": float(1000 * (recovered - restored))
+        if recovered is not None else None,
+        "records_missing_during_loss": not during,
+    }
+
+
 def analyze(rows, annotations):
     samples = [(timestamp(row["received_at_unix_s"]), row) for row in rows]
     if not samples or any(a[0] > b[0] for a, b in zip(samples, samples[1:])):
         raise ValueError("Expected time-ordered timestamped QoS records")
     report = {"link_context_fields": LINK_FIELDS, "trials": []}
+    if isinstance(annotations, dict):
+        report["loss_events"] = [analyze_loss(samples, event) for event in annotations.get("loss_events", [])]
+        annotations = annotations.get("trials", [])
     for trial in annotations:
         intervals = [(timestamp(start), timestamp(end)) for start, end in
                      (trial[key] for key in ("before", "probe", "after"))]

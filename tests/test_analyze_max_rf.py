@@ -60,3 +60,18 @@ class AnalyzeCaptureTest(unittest.TestCase):
         self.assertEqual(trial["exclusions"], ["insufficient_producer_timestamps"])
         self.assertEqual(trial["comparison"], {})
         self.assertEqual(trial["windows"]["before"]["max_producer_interval_ms"], 380)
+
+    def test_loss_report_exposes_false_valid_and_separates_silence(self):
+        for row in self.samples[4:7]:
+            row["baseband_connected_raw"] = 0
+        events = [
+            dict(label="observed loss", lost=3, restored=6, end=9),
+            dict(label="capture ended", lost=12, restored=13, end=15),
+        ]
+        loss, silence = analyze(self.samples, {"loss_events": events})["loss_events"]
+        self.assertEqual(loss["candidate_records_during_loss"], 1)
+        self.assertEqual(loss["last_candidate_during_loss_ms"], 0)
+        self.assertEqual(loss["first_invalid_after_loss_ms"], 1000)
+        self.assertEqual(loss["first_candidate_after_restoration_ms"], 1000)
+        self.assertTrue(silence["records_missing_during_loss"])
+        self.assertIsNone(silence["first_invalid_after_loss_ms"])

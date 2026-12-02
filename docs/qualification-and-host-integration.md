@@ -36,3 +36,17 @@ profile and is outside this approval.
 
 View Day/Night changes the desktop appearance only. The separate AAT preview
 theme depicts the panel display and does not change a device setting.
+
+## Package conformance and headless RF scope
+
+The released desktop preview v0.1.4 matches the SHA-256 pin reviewed in the
+shared AC and private AC+ app sources. The SDK preview is a separate declarative
+text package. The app validators accept it with no execution capability or
+verified publisher identity. In-app receiver lifecycle, live receiver binding,
+and native CrowPanel Build and Flash require reviewed host integration.
+Legacy bench ZIP admission applies to the exact reviewed archives.
+
+Headless RF development targets the MAX VRX and existing ESP32-S3 transport.
+The [RF design and simulation](dual-axis-rf-tracking.md) cover the prototype and
+prerequisites for receiver operation. This source increment leaves the desktop
+preview and receiver installer unchanged.

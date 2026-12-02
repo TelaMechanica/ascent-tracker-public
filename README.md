@@ -44,3 +44,8 @@ from the command line or the standalone widget.
 
 Build the monitor from a committed source revision with
 `python tools/build_tracker_widget.py tracker-standalone.zip`.
+
+## Dual-axis RF development
+
+The [RF tracking study and simulator](docs/dual-axis-rf-tracking.md) document
+the headless MAX design, benchmark commands and hardware qualification plan.

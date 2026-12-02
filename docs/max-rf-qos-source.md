@@ -299,3 +299,10 @@ The pinned MAX Ground process connects to 127.0.0.1:50000 at
 50000 at data 0x33010. Daemon main passes the port to `rpc_init` at 0x3fac,
 and the listener setup calls `create_tcp_listen` at 0x79b4. Daemon SHA-256
 is `b53d7b1c102c52dd0a0af867b7d42ce1dc90d37a314f4bddf97609c5fa58f60a`.
+
+The direct observation also includes Unix nanoseconds for request start and
+reply receipt. This allows alignment with passive capture timestamps from
+the same VRX clock. Use the monotonic pair for elapsed time and discard wall
+clock comparisons across a clock correction. Neither pair timestamps the
+underlying RF measurement. A synthetic TCP test checks the three fixed
+GET requests and fragmented replies on separate loopback connections.

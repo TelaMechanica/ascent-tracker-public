@@ -74,15 +74,19 @@ def capture_observation(read=exchange):
         return payload[6:10], payload[252], payload[254:258]
 
     before = status()
+    started_unix_ns = time.time_ns()
     started_ns = time.monotonic_ns()
     rf = read(DEBUG_RF, 216)
     received_ns = time.monotonic_ns()
+    received_unix_ns = time.time_ns()
     after = status()
     if before != after or before[1] != 2 or not any(before[2]):
         raise ValueError("Ascent link or peer could not be bracketed")
     return {
         "local_id": before[0].hex(),
         "peer_id": before[2].hex(),
+        "rf_request_started_unix_ns": started_unix_ns,
+        "rf_reply_received_unix_ns": received_unix_ns,
         "rf_request_started_monotonic_ns": started_ns,
         "rf_reply_received_monotonic_ns": received_ns,
         "ground": Radio(*struct.unpack_from("<HHHBBBBB", rf)),

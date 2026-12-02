@@ -23,6 +23,11 @@ The original monitor-only ZIPs contain source and the local interface.
 
 ## Consolidated MAX and CrowPanel bench bundle
 
+The historical MAX archive is internal bench evidence. Its CrowPanel image
+contains a build-machine path. A distributable consolidated bundle requires a
+reviewed replacement image and a separate contents review of the nested receiver
+runtime archive.
+
 Extract the ZIP before installing. The tracker-receiver SSH alias below must identify
 the selected MAX with a verified host key. The installer is for MAX WF
 receivers with Tracker-capable panel firmware. It installs the Rockchip

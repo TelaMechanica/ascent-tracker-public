@@ -60,7 +60,7 @@ def iter_capture(source, *, ground_sha256):
                        **asdict(decode_max_periodic(body, ground_sha256=ground_sha256)))
 
 
-def iter_timed_capture(lines, *, ground_sha256):
+def iter_timed_capture(lines, *, ground_sha256, trim_edges=False):
     """Read one TCP direction exported as timestamp, relative sequence and payload.
 
     Timestamp each record when its full byte prefix was first observable in the
@@ -95,6 +95,31 @@ def iter_timed_capture(lines, *, ground_sha256):
             stream.extend(payload[overlap:])
 
     source = BytesIO(stream)
+    if trim_edges:
+        framing = b"\x8e\x25"
+        offset = stream.find(framing)
+        while offset >= 0:
+            header = stream[offset:offset + 8]
+            end = offset + 8 + RECORD_SIZE
+            if (end <= len(stream) and header[4:8] == b"\x01\x00\x2d\x01"
+                    and stream[offset + 8] == 1
+                    and reduce(xor, stream[offset + 3:end], 0) == header[2]):
+                break
+            offset = stream.find(framing, offset + 1)
+        if offset < 0:
+            raise ValueError("Capture contains no complete MAX RF frame")
+        # Once synchronized, retain every complete frame and let the strict
+        # decoder reject any interior corruption.
+        cursor = offset
+        while cursor + 8 <= len(stream):
+            if stream[cursor:cursor + 2] != framing:
+                raise ValueError("Invalid Ground IPC header after synchronization")
+            end = cursor + 8 + int.from_bytes(stream[cursor + 6:cursor + 8], "little")
+            if end > len(stream):
+                break
+            cursor = end
+        source.truncate(cursor)
+        source.seek(offset)
     # Advance the contiguous byte prefix in capture order, including reordered
     # segments that filled gaps. A retransmit cannot move an earlier timestamp.
     ranges = {}

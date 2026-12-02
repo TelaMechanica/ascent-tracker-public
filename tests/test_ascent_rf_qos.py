@@ -67,3 +67,13 @@ class MaxGroundQosTest(unittest.TestCase):
         for line, message in (("2\t311\t00", "gap"), ("2\t2\t00", "conflicting")):
             with self.assertRaisesRegex(ValueError, message):
                 list(iter_timed_capture([first, line], **self.kwargs))
+
+    def test_timed_capture_trims_only_partial_edges(self):
+        packet = frame(1, self.record)
+        prefixes = b"suffix" + packet + b"\x8e"
+        lines = [f"1\t1\t{prefixes.hex()}"]
+        [row] = list(iter_timed_capture(lines, trim_edges=True, **self.kwargs))
+        self.assertEqual(row["sequence"], 1)
+        bad = packet + b"wrong header" + packet
+        with self.assertRaisesRegex(ValueError, "after synchronization"):
+            list(iter_timed_capture([f"1\t1\t{bad.hex()}"], trim_edges=True, **self.kwargs))

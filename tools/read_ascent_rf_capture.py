@@ -15,11 +15,16 @@ def main():
     parser.add_argument("--ground-sha256", required=True, help="SHA-256 of the capture's producer ELF")
     parser.add_argument("--timed-tsv", action="store_true",
                         help="Read timestamp, TCP sequence and payload fields from one direction")
+    parser.add_argument("--trim-edges", action="store_true",
+                        help="Allow partial IPC frames at the edges of a timed capture")
     args = parser.parse_args()
+    if args.trim_edges and not args.timed_tsv:
+        parser.error("--trim-edges requires --timed-tsv")
+    options = {"trim_edges": args.trim_edges} if args.timed_tsv else {}
     decode, mode = (iter_timed_capture, "r") if args.timed_tsv else (iter_capture, "rb")
     try:
         with args.capture.open(mode) as source:
-            for index, observation in enumerate(decode(source, ground_sha256=args.ground_sha256)):
+            for index, observation in enumerate(decode(source, ground_sha256=args.ground_sha256, **options)):
                 print(json.dumps(dict(record_index=index, **observation)))
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

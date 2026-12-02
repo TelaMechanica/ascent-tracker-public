@@ -96,3 +96,30 @@ Buffered frames may share a capture timestamp. The timestamp is a receipt
 observation, and the output remains diagnostic until sample age and link
 validity are established. The TSV replay runs offline, with no tshark
 dependency on the receiver.
+
+### Native loopback capture
+
+The 19.2.17 Ground initializer at 0xb95b0–0xb95cc assigns TCP port 2765 to
+the exact IPC handle used by the periodic sender. The GlassesUI initializer at
+0x956d8–0x956f4 registers the matching listener. The adjacent 2767 channel has
+a separate handle. The extracted GlassesUI digest is
+`3230408b80f8f94f0b1ae392ecfd28045291a4aae481b306fa3064b6c7b5eb01`.
+
+The VRX can use Tracker's Python 3 environment to capture this feed without
+tcpdump. After identifying the Ground PID and its ephemeral source port from
+the established loopback TCP connection, an authorized operator can run:
+
+```sh
+python3 tools/capture_max_rf.py --ground-pid PID --source-port SOURCE_PORT \
+  --seconds 30 > max-qos.tsv
+python3 tools/read_ascent_rf_capture.py max-qos.tsv --timed-tsv --trim-edges \
+  --ground-sha256 3168957c0e259f4fe6ccc68c0752bef431c4a5e79e123252966bf0014ba71db0
+```
+
+The capture uses Linux AF_PACKET with permission to observe loopback. It checks
+the SHA-256 of the running Ground executable and the established socket's
+ownership. It sends no packets and opens no connection to GlassesUI. Keep each
+capture within one established TCP connection. Record receiver and RF settings
+alongside it. Capture timestamps from this tool are userspace receive times.
+A capture can begin or end inside a frame. Edge trimming is explicit and
+checksum failures and gaps in the interior remain errors.

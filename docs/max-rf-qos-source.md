@@ -268,3 +268,19 @@ Source file digests for custody:
 
 - Relay `bb_qos.json` — `520a14d765336e1ba5adbf7371bdb536b96052ba2aee8d6439ecdd09ab282045`
 - `bb_qos_20260829_205444.json` — `def79f5e72322a986336e901394e72a357ea142d5e810771966fc0e9edae8ad0`
+
+### Direct read cross-check
+
+The existing ASCENT Control Ground RPC uses loopback TCP 50000 on the VRX,
+with fixed STATUS and DEBUG_RF request frames defined by the same contract
+used for Relay. For an authorized bench, `tools/read_max_rf_rpc.py --ground-pid
+PID` takes one observation using only those GETs. It checks that the pinned
+Ground executable owns the listener, validates the reply command, work ID,
+result, checksum and length, and brackets DEBUG_RF with linked STATUS for the
+same local and peer IDs. It records the monotonic interval of the RF request.
+
+Use this diagnostic alongside the passive feed at fixed angles. A validated
+RPC response exposes read failure more directly than GlassesUI's numeric
+fallback. The separate STATUS reads can miss a change followed by a return
+between requests. The raw RF values may also originate in a baseband cache.
+The direct probe runs once and remains outside the automatic tracker.

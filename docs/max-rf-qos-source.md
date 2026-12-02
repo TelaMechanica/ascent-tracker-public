@@ -273,9 +273,10 @@ Source file digests for custody:
 
 The existing ASCENT Control Ground RPC uses loopback TCP 50000 on the VRX,
 with fixed STATUS and DEBUG_RF request frames defined by the same contract
-used for Relay. For an authorized bench, `tools/read_max_rf_rpc.py --ground-pid
-PID` takes one observation using only those GETs. It checks that the pinned
-Ground executable owns the listener, validates the reply command, result,
+used for Relay. For an authorized bench,
+`python3 tools/read_max_rf_rpc.py --ground-pid GROUND_PID --rpc-pid DAEMON_PID`
+takes one observation using only those GETs. It checks the pinned Ground and
+RPC daemon binaries, verifies listener ownership by the daemon, validates the reply command, result,
 checksum and length, and brackets DEBUG_RF with linked STATUS for the
 same local and peer IDs. It records the monotonic interval of the RF request.
 
@@ -291,3 +292,10 @@ retained run). The diagnostic uses a single request per TCP connection
 and leaves those reply bytes uninterpreted. Replay of those archived
 replies checks framing against real transport bytes. The replay uses the
 same saved STATUS reply on both sides, so it cannot verify live bracketing.
+
+The pinned MAX Ground process connects to 127.0.0.1:50000 at
+0xa51e0–0xa51f4 through the client connect at 0x132a90. The stock
+`S99ar8030` starts the separate `/ar8030soc/daemon`, whose default port is
+50000 at data 0x33010. Daemon main passes the port to `rpc_init` at 0x3fac,
+and the listener setup calls `create_tcp_listen` at 0x79b4. Daemon SHA-256
+is `b53d7b1c102c52dd0a0af867b7d42ce1dc90d37a314f4bddf97609c5fa58f60a`.

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Compare annotated settled antenna positions in decoded MAX QoS JSON Lines."""
+import argparse
+from decimal import Decimal, InvalidOperation
+import json
+from pathlib import Path
+from statistics import median
+
+METRICS = ("ground_snr_display_raw", "ground_agc_a_raw", "ground_agc_b_raw")
+LINK_FIELDS = ("display_link_state_raw", "ground_tx_frequency_khz", "sky_tx_frequency_khz")
+
+
+def timestamp(value):
+    try:
+        time = Decimal(str(value))
+    except InvalidOperation as error:
+        raise ValueError("Invalid timestamp") from error
+    if not time.is_finite() or time < 0:
+        raise ValueError("Invalid timestamp")
+    return time
+
+
+def summarize(samples):
+    if not samples:
+        return {"records": 0}
+    times = [time for time, _ in samples]
+    metrics = {field: [row[field] for _, row in samples] for field in METRICS}
+    return {
+        "records": len(samples),
+        "median_receipt_interval_ms": float(1000 * median(
+            [after - before for before, after in zip(times, times[1:])])) if len(times) > 1 else None,
+        "sequence_discontinuities": sum(row["sequence_delta"] != 1 for _, row in samples[1:]),
+        "observed_link_contexts": sorted({tuple(row[field] for field in LINK_FIELDS)
+                                          for _, row in samples}),
+        "metrics": {field: {"min": min(values), "median": median(values), "max": max(values),
+                            "value_changes": sum(a != b for a, b in zip(values, values[1:]))}
+                    for field, values in metrics.items()},
+    }
+
+
+def analyze(rows, annotations):
+    samples = [(timestamp(row["received_at_unix_s"]), row) for row in rows]
+    if not samples or any(a[0] > b[0] for a, b in zip(samples, samples[1:])):
+        raise ValueError("Expected time-ordered timestamped QoS records")
+    report = {"link_context_fields": LINK_FIELDS, "trials": []}
+    for trial in annotations:
+        intervals = [(timestamp(start), timestamp(end)) for start, end in
+                     (trial[key] for key in ("before", "probe", "after"))]
+        if not all(start < end for start, end in intervals) or any(
+                a[1] > b[0] for a, b in zip(intervals, intervals[1:])):
+            raise ValueError("Expected ordered, disjoint before/probe/after intervals")
+        windows = [summarize([(time, row) for time, row in samples if start <= time < end])
+                   for start, end in intervals]
+        start, end = intervals[0][0], intervals[-1][1]
+        span = summarize([(time, row) for time, row in samples if start <= time < end])
+        reasons = []
+        if any(window["records"] < 3 for window in windows):
+            reasons.append("insufficient_records")
+        if len(span.get("observed_link_contexts", [])) != 1:
+            reasons.append("ambiguous_or_changed_rf_context")
+        if span.get("sequence_discontinuities"):
+            reasons.append("ipc_sequence_discontinuity")
+        comparison = {}
+        if not reasons:
+            before, probe, after = (window["metrics"] for window in windows)
+            for field in METRICS:
+                baseline = (before[field]["median"] + after[field]["median"]) / 2
+                comparison[field] = {
+                    "probe_minus_baseline_median": probe[field]["median"] - baseline,
+                    "baseline_drift": after[field]["median"] - before[field]["median"],
+                    "baseline_span": max(before[field]["max"], after[field]["max"])
+                                     - min(before[field]["min"], after[field]["min"]),
+                }
+        report["trials"].append({"label": trial["label"],
+                                 "windows": dict(zip(("before", "probe", "after"), windows)),
+                                 "comparison": comparison, "exclusions": reasons})
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("samples", type=Path)
+    parser.add_argument("annotations", type=Path)
+    args = parser.parse_args()
+    try:
+        with args.samples.open() as source:
+            report = analyze((json.loads(line) for line in source),
+                             json.loads(args.annotations.read_text()))
+        print(json.dumps(report, indent=2))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

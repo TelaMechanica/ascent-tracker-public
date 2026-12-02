@@ -123,3 +123,34 @@ capture within one established TCP connection. Record receiver and RF settings
 alongside it. Capture timestamps from this tool are userspace receive times.
 A capture can begin or end inside a frame. Edge trimming is explicit and
 checksum failures and gaps in the interior remain errors.
+
+### Compare settled pointing trials
+
+Save timestamped decoder output as `max-qos.jsonl`. Record external angle
+and link observations on the capture clock. For each azimuth and elevation
+probe, annotate settled baseline, settled probe, and settled return-to-baseline
+windows in order. Repeat both directions on each axis, with one RF
+configuration and one verified peer per capture. Keep deliberate link loss
+and transmitter changes in separate captures. The annotation JSON is an array.
+For example, these illustrative timestamps specify one comparison:
+
+```json
+[
+  {"label": "azimuth +5 degrees", "before": ["1", "4"],
+   "probe": ["5", "8"], "after": ["9", "12"]}
+]
+```
+
+```sh
+python3 tools/analyze_max_rf.py max-qos.jsonl pointing-windows.json
+```
+
+The report shows receipt cadence, value changes and the median difference for
+each metric, together with baseline drift and spread. It excludes comparisons
+with too few records, observed IPC sequence discontinuities, or changes in
+the decoded link-state/frequency context anywhere between baseline and return.
+These fields do not cover changes in power, bandwidth, peer or antenna
+routing. Record those separately. Review repeatability and resolution on both
+axes, then assess loss behavior and response latency from the original timed
+capture. The report does not qualify a field or promote a receipt time to
+a measurement timestamp.

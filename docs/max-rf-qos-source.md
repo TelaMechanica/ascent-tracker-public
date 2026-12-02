@@ -306,3 +306,13 @@ the same VRX clock. Use the monotonic pair for elapsed time and discard wall
 clock comparisons across a clock correction. Neither pair timestamps the
 underlying RF measurement. A synthetic TCP test checks the three fixed
 GET requests and fragmented replies on separate loopback connections.
+
+Save the one-shot RPC observations as JSON Lines from the same VRX clock as
+the passive capture. Add `--direct-rpc direct.jsonl` to the analyzer to show
+the last passive record before each request, all records during it, and the
+first record afterward. The report includes signed time offsets and raw gain
+differences. The SNR comparison applies the traced display formula
+`1000 * log10(raw / 36)` as a numerical estimate. Small differences from
+firmware rounding are expected. Nearby records may refer to different
+baseband observations, including when their receipt times overlap. Keep
+the target and antenna stationary during these cross-checks.

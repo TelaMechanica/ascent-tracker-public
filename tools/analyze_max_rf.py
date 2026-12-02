@@ -3,6 +3,7 @@
 import argparse
 from decimal import Decimal, InvalidOperation
 import json
+from math import log10
 from pathlib import Path
 from statistics import median
 
@@ -75,7 +76,37 @@ def analyze_loss(samples, event):
     }
 
 
-def analyze(rows, annotations):
+def compare_direct(samples, observations):
+    comparisons = []
+    for direct in observations:
+        start = timestamp(Decimal(direct["rf_request_started_unix_ns"]) / 10**9)
+        end = timestamp(Decimal(direct["rf_reply_received_unix_ns"]) / 10**9)
+        if end < start:
+            raise ValueError("Direct RF window reversed, possibly due to a clock correction")
+        ground = direct["ground"]
+        raw_snr = ground["snr_raw"]
+        display_estimate = 1000 * log10(raw_snr / 36) if raw_snr > 0 else None
+        before = next(((at, row) for at, row in reversed(samples) if at < start), None)
+        during = [(at, row) for at, row in samples if start <= at <= end]
+        after = next(((at, row) for at, row in samples if at > end), None)
+        matched = []
+        for at, row in ([before] if before else []) + during + ([after] if after else []):
+            matched.append({
+                "sequence": row["sequence"],
+                "receipt_from_request_start_ms": float(1000 * (at - start)),
+                "receipt_from_reply_ms": float(1000 * (at - end)),
+                "passes_preliminary_rf_checks": rf_candidate(row),
+                "gain_a_difference": row["ground_agc_a_raw"] - ground["gain_a_raw"],
+                "gain_b_difference": row["ground_agc_b_raw"] - ground["gain_b_raw"],
+                "snr_display_difference": row["ground_snr_display_raw"] - display_estimate
+                if display_estimate is not None else None,
+            })
+        comparisons.append({"direct_snr_display_estimate": display_estimate,
+                            "records_during_request": len(during), "passive_records": matched})
+    return comparisons
+
+
+def analyze(rows, annotations, direct_observations=()):
     samples = [(timestamp(row["received_at_unix_s"]), row) for row in rows]
     if not samples or any(a[0] > b[0] for a, b in zip(samples, samples[1:])):
         raise ValueError("Expected time-ordered timestamped QoS records")
@@ -122,6 +153,8 @@ def analyze(rows, annotations):
         report["trials"].append({"label": trial["label"],
                                  "windows": dict(zip(("before", "probe", "after"), windows)),
                                  "comparison": comparison, "exclusions": reasons})
+    if direct_observations:
+        report["direct_comparisons"] = compare_direct(samples, direct_observations)
     return report
 
 
@@ -129,11 +162,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("samples", type=Path)
     parser.add_argument("annotations", type=Path)
+    parser.add_argument("--direct-rpc", type=Path, help="Direct probe observations, one JSON object per line")
     args = parser.parse_args()
     try:
+        direct = ([json.loads(line) for line in args.direct_rpc.read_text().splitlines()]
+                  if args.direct_rpc else [])
         with args.samples.open() as source:
             report = analyze((json.loads(line) for line in source),
-                             json.loads(args.annotations.read_text()))
+                             json.loads(args.annotations.read_text()), direct)
         print(json.dumps(report, indent=2))
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"{error}\n")

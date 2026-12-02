@@ -75,3 +75,20 @@ class AnalyzeCaptureTest(unittest.TestCase):
         self.assertEqual(loss["first_candidate_after_restoration_ms"], 1000)
         self.assertTrue(silence["records_missing_during_loss"])
         self.assertIsNone(silence["first_invalid_after_loss_ms"])
+
+    def test_direct_comparison_preserves_time_offsets_and_field_differences(self):
+        for sequence, row in enumerate(self.samples):
+            row["sequence"] = sequence
+        direct = {
+            "rf_request_started_unix_ns": 3900000000,
+            "rf_reply_received_unix_ns": 4100000000,
+            "ground": {"snr_raw": 36, "gain_a_raw": 8, "gain_b_raw": 20},
+        }
+        [comparison] = analyze(self.samples, [], [direct])["direct_comparisons"]
+        self.assertEqual(comparison["direct_snr_display_estimate"], 0)
+        self.assertEqual(comparison["records_during_request"], 1)
+        self.assertEqual([row["sequence"] for row in comparison["passive_records"]], [3, 4, 5])
+        _, overlap, _ = comparison["passive_records"]
+        self.assertEqual(overlap["gain_a_difference"], 0)
+        self.assertEqual(overlap["receipt_from_request_start_ms"], 100)
+        self.assertEqual(overlap["receipt_from_reply_ms"], -100)

@@ -71,3 +71,28 @@ and receive-chain gain candidates that the Relay UI does not expose.
 Current evidence establishes the producer, wire format and field offsets.
 A target capture is still required to establish validity and a usable RF
 quality objective. No synthetic orientation output is connected.
+
+### Preserving capture timestamps
+
+The packet at payload +0 also carries the vendor display link-state integer.
+The producer sets it along several branches at 0x9f980–0x9fac4, including
+special RF/mode handling. Keep it raw until linked, reconnecting and
+disconnected captures establish its meaning for the selected mode.
+
+On a workstation, export the observed TCP stream and Ground-to-UI destination
+port from a bounded pcap captured on the VRX. Substitute the stream and port
+identified from the bench socket metadata.
+
+```sh
+tshark -r max-qos.pcap -Y 'tcp.stream == STREAM && tcp.dstport == PORT && tcp.len > 0' \
+  -T fields -e frame.time_epoch -e tcp.seq -e tcp.payload > max-qos.tsv
+python tools/read_ascent_rf_capture.py max-qos.tsv --timed-tsv --ground-sha256 DIGEST
+```
+
+Start at the connection beginning or at a known IPC frame boundary and end on
+a complete frame. The decoder checks overlap consistency and capture gaps, and
+timestamps when the complete frame's TCP byte prefix first becomes observable.
+Buffered frames may share a capture timestamp. The timestamp is a receipt
+observation, and the output remains diagnostic until sample age and link
+validity are established. The TSV replay runs offline, with no tshark
+dependency on the receiver.

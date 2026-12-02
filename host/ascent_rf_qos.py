@@ -1,5 +1,7 @@
 """Read-only decoder for complete type-1 records from the stock MAX producer."""
 from dataclasses import asdict, dataclass
+from decimal import Decimal, InvalidOperation
+from io import BytesIO
 from functools import reduce
 from operator import xor
 import struct
@@ -12,6 +14,7 @@ RECORD_SIZE = 301
 
 @dataclass(frozen=True)
 class GroundQos:
+    display_link_state_raw: int
     ground_snr_display_raw: int
     ground_agc_a_raw: int
     ground_agc_b_raw: int
@@ -31,11 +34,14 @@ def decode_max_periodic(record: bytes, *, ground_sha256: str) -> GroundQos:
         raise ValueError("Expected one complete 301-byte type-1 record")
     snr, _, gain_a, gain_b = struct.unpack_from("<iiii", record, 1 + 0x68)
     ground_tx, sky_tx = struct.unpack_from("<II", record, 1 + 0xC8)
-    return GroundQos(snr, gain_a, gain_b, ground_tx, sky_tx)
+    link_state, = struct.unpack_from("<I", record, 1)
+    return GroundQos(link_state, snr, gain_a, gain_b, ground_tx, sky_tx)
 
 
 def iter_capture(source, *, ground_sha256):
     """Yield raw observations from a reassembled Ground-to-UI TCP stream."""
+    if ground_sha256 != MAX_19_2_17_GROUND_SHA256:
+        raise ValueError("Unsupported MAX Ground producer")
     previous_sequence = None
     while header := source.read(8):
         if len(header) != 8 or header[:2] != b"\x8e\x25":
@@ -52,3 +58,55 @@ def iter_capture(source, *, ground_sha256):
         if header[4] == 1 and header[5] == 0 and body[:1] == b"\x01":
             yield dict(sequence=sequence, sequence_delta=delta,
                        **asdict(decode_max_periodic(body, ground_sha256=ground_sha256)))
+
+
+def iter_timed_capture(lines, *, ground_sha256):
+    """Read one TCP direction exported as timestamp, relative sequence and payload.
+
+    Timestamp each record when its full byte prefix was first observable in the
+    capture. TCP capture time is independent of baseband sample generation time.
+    """
+    segments = []
+    for line in lines:
+        time_text, seq_text, hex_payload = line.rstrip("\n").split("\t")
+        try:
+            captured_at = Decimal(time_text)
+        except InvalidOperation as error:
+            raise ValueError("Invalid packet capture timestamp") from error
+        if not captured_at.is_finite() or captured_at < 0:
+            raise ValueError("Invalid packet capture timestamp")
+        payload = bytes.fromhex(hex_payload.replace(":", ""))
+        if payload:
+            segments.append((int(seq_text), captured_at, payload))
+    if not segments:
+        raise ValueError("Capture contains no TCP payload")
+    segments.sort(key=lambda segment: (segment[1], segment[0]))
+    start = min(segment[0] for segment in segments)
+    ordered = sorted(segments, key=lambda segment: segment[0])
+    stream = bytearray()
+    for sequence, _, payload in ordered:
+        offset = sequence - start
+        if offset > len(stream):
+            raise ValueError("TCP capture has a sequence gap")
+        overlap = min(len(stream) - offset, len(payload))
+        if stream[offset:offset + overlap] != payload[:overlap]:
+            raise ValueError("TCP capture contains conflicting retransmissions")
+        if overlap < len(payload):
+            stream.extend(payload[overlap:])
+
+    source = BytesIO(stream)
+    # Advance the contiguous byte prefix in capture order, including reordered
+    # segments that filled gaps. A retransmit cannot move an earlier timestamp.
+    ranges = {}
+    available = 0
+    packets = iter(segments)
+    for observation in iter_capture(source, ground_sha256=ground_sha256):
+        while available < source.tell():
+            sequence, captured_at, payload = next(packets)
+            offset = sequence - start
+            ranges[offset] = max(ranges.get(offset, 0), offset + len(payload))
+            for left in sorted(ranges):
+                if left > available:
+                    break
+                available = max(available, ranges.pop(left))
+        yield dict(received_at_unix_s=str(captured_at), **observation)

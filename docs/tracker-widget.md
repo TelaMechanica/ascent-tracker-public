@@ -44,17 +44,35 @@ For position mode, write home MSL and HAE-minus-MSL in metres, separated by
 one space and ending in a newline, to /usrdata/ascent/widgets/tracker/position.conf.
 Then stop and start the service. The default is identity forwarding.
 
-The CrowPanel image contains the corrected Play and Stop controls. On Windows
-The approval file is local-only and contains the operator-approved board address.
-The browser selection and the serial readback must both match that approval.
-Keep this file outside all repositories and packages.
-with the reviewed flash dependencies, launch the guarded writer:
+The CrowPanel image contains the corrected Play and Stop controls. The local
+approval file holds the operator-approved board address. The browser selection
+and serial readback must match it. Keep the file outside repositories and
+packages. On Windows with the reviewed flash dependencies, launch the guarded
+writer:
 
     python host/widget_server.py tracker-status.json --aat-application firmware/crowpanel/tracker-crowpanel-playback-r2.bin --aat-backups tracker-aat-recovery --aat-approved-board local-aat-board.txt
 
 MAX panel source is included. A MAX panel image requires the correct AAT peer
 and separate board qualification. Verify cold startup and downstream position
 readback on the selected equipment before relying on receiver output.
+
+## MAX ingress and front-panel bench notes
+
+The MAX access-point bench observed TAK Protocol v1 mesh protobuf on UDP 6969
+while the wired Relay path carried XML CoT. Tracker normalizes both formats
+using the CoT UID. Where a protobuf Contact name is absent, it can read the
+embedded XML contact detail for the source label. Keep identity display,
+position freshness, and downstream MAVLink acceptance as separate checks.
+A joined multicast socket can miss the Relay's outgoing Ethernet copy.
+The existing capture-only receiver ingress supports observing that path without
+taking ownership of the panel UART.
+
+On the November 22 MAX WF bench, the operator used Left on the front-panel
+5D joystick to reset the panel and observed the stock display return. That
+observation applies to the tested MAX panel setup. The post-reset version
+was not read back. Confirm the correct board and recovery behavior on the
+selected equipment before a panel write. The CrowPanel app0 backup procedure
+is separate.
 
 ## Receiver artifact
 

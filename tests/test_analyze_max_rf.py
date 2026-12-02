@@ -53,3 +53,10 @@ class AnalyzeCaptureTest(unittest.TestCase):
         [trial] = analyze(self.samples, self.trials)["trials"]
         self.assertEqual(trial["exclusions"], ["missing_rf_frequency"])
         self.assertEqual(trial["comparison"], {})
+
+    def test_repeated_producer_timestamp_is_not_independent_timing_evidence(self):
+        self.samples[1]["producer_elapsed_ms"] = 0
+        [trial] = analyze(self.samples, self.trials)["trials"]
+        self.assertEqual(trial["exclusions"], ["insufficient_producer_timestamps"])
+        self.assertEqual(trial["comparison"], {})
+        self.assertEqual(trial["windows"]["before"]["max_producer_interval_ms"], 380)

@@ -27,14 +27,17 @@ def summarize(samples):
     if not samples:
         return {"records": 0}
     times = [time for time, _ in samples]
+    receipt_steps = [float(1000 * (b - a)) for a, b in zip(times, times[1:])]
     elapsed = [row["producer_elapsed_ms"] for _, row in samples]
     producer_steps = [(b - a) % 2**32 for a, b in zip(elapsed, elapsed[1:])]
     metrics = {field: [row[field] for _, row in samples] for field in METRICS}
     return {
         "records": len(samples),
-        "median_receipt_interval_ms": float(1000 * median(
-            [after - before for before, after in zip(times, times[1:])])) if len(times) > 1 else None,
+        "distinct_producer_timestamps": len(set(elapsed)),
+        "median_receipt_interval_ms": median(receipt_steps) if receipt_steps else None,
+        "max_receipt_interval_ms": max(receipt_steps, default=None),
         "median_producer_interval_ms": median(producer_steps) if producer_steps else None,
+        "max_producer_interval_ms": max(producer_steps, default=None),
         "sequence_discontinuities": sum(row["sequence_delta"] != 1 for _, row in samples[1:]),
         "observed_link_contexts": sorted({tuple(row[field] for field in LINK_FIELDS)
                                           for _, row in samples}),
@@ -63,6 +66,8 @@ def analyze(rows, annotations):
         reasons = []
         if any(window["records"] < 3 for window in windows):
             reasons.append("insufficient_records")
+        elif any(window["distinct_producer_timestamps"] < 3 for window in windows):
+            reasons.append("insufficient_producer_timestamps")
         if len(span.get("observed_link_contexts", [])) != 1:
             reasons.append("ambiguous_or_changed_rf_context")
         if any(row["baseband_connected_raw"] != 1 for _, row in span_samples):

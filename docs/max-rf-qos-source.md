@@ -201,3 +201,28 @@ A successful-looking record can help characterize the bench response, while
 its readiness for actuation still depends on the loss/reconnect capture and
 a freshness bound. Preserve transition intervals in raw captures instead of
 dropping them before analysis.
+
+### Stable-link cadence and receive-chain handling
+
+The MAX 19.2.17 producer sets a countdown of 20 at 0x9f81c–0x9f824.
+When both polled states stay unchanged, it sleeps 20 ms per iteration and
+counts down before fetching RF data and building the next record. That is
+about **400 ms of sleep per stable-state report**, plus query and scheduling
+time. A state change exits early. One mode also sleeps another 30 ms after
+sending. The 20 ms check loop should therefore not be used as the regular
+sampling rate for Tracker. At the nominal stable cadence, five observations
+can already consume about two seconds after accounting for arrival phase,
+before adding mechanical settling and other delays.
+
+The bench report shows the largest captured and producer intervals as well
+as medians, and requires at least three distinct producer timestamps per
+settled window. Distinct producer timestamps can bound what was emitted.
+The baseband could still repeat its latest reading across multiple reports.
+
+At 0xa7ba8–0xa7bfc the MAX getter copies both Ground gain bytes directly from
+offsets 6 and 7 in the local baseband record. There is no successful-read
+branch in that copy that substitutes zero for Ground B. The analogous peer
+copy at 0xa7940–0xa797c can suppress Sky B by project. A Ground B value of zero
+therefore cannot establish whether the physical receive chain is disabled,
+at a valid gain code, or affected by baseband behavior. Bench each Ground
+chain independently.

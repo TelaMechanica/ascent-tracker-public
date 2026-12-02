@@ -25,6 +25,14 @@ class Radio:
     tx_mcs_raw: int
     tx_channel_raw: int
     tx_power_raw: int
+    tx_frequency_khz: int
+    rx_bandwidth_raw: int
+
+    @classmethod
+    def decode(cls, payload, offset):
+        prefix = struct.unpack_from("<HHHBBBBB", payload, offset)
+        frequency, bandwidth = struct.unpack_from("<IB", payload, offset + 12)
+        return cls(*prefix, frequency, bandwidth)
 
 
 def read_reply(read_exact, request, size):
@@ -89,6 +97,6 @@ def capture_observation(read=exchange):
         "rf_reply_received_unix_ns": received_unix_ns,
         "rf_request_started_monotonic_ns": started_ns,
         "rf_reply_received_monotonic_ns": received_ns,
-        "ground": Radio(*struct.unpack_from("<HHHBBBBB", rf)),
-        "peer": Radio(*struct.unpack_from("<HHHBBBBB", rf, 76)),
+        "ground": Radio.decode(rf, 0),
+        "peer": Radio.decode(rf, 76),
     }

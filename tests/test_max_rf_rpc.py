@@ -33,10 +33,15 @@ class MaxRfRpcTest(unittest.TestCase):
         rf = bytearray(216)
         struct.pack_into("<HHHBBBBB", rf, 0, 201, 0, 0, 22, 23, 1, 15, 11)
         struct.pack_into("<HHHBBBBB", rf, 76, 1661, 0, 0, 46, 53, 5, 15, 34)
+        struct.pack_into("<IB", rf, 12, 5800000, 3)
+        struct.pack_into("<IB", rf, 88, 5820000, 5)
         replies = iter((status, rf, status))
         result = capture_observation(lambda *_: next(replies))
         self.assertEqual(result["ground"].snr_raw, 201)
         self.assertEqual(result["peer"].gain_b_raw, 53)
+        self.assertEqual(result["ground"].tx_frequency_khz, 5800000)
+        self.assertEqual(result["peer"].tx_frequency_khz, 5820000)
+        self.assertEqual(result["ground"].rx_bandwidth_raw, 3)
         for changed in (bytes(300), status[:254] + b"next" + status[258:]):
             replies = iter((status, rf, changed))
             with self.assertRaisesRegex(ValueError, "bracketed"):

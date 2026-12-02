@@ -82,7 +82,9 @@ class AnalyzeCaptureTest(unittest.TestCase):
         direct = {
             "rf_request_started_unix_ns": 3900000000,
             "rf_reply_received_unix_ns": 4100000000,
-            "ground": {"snr_raw": 36, "gain_a_raw": 8, "gain_b_raw": 20},
+            "ground": {"snr_raw": 36, "gain_a_raw": 8, "gain_b_raw": 20,
+                       "tx_frequency_khz": 5800000, "rx_bandwidth_raw": 7},
+            "peer": {"tx_frequency_khz": 5850000},
         }
         [comparison] = analyze(self.samples, [], [direct])["direct_comparisons"]
         self.assertEqual(comparison["direct_snr_display_estimate"], 0)
@@ -90,5 +92,6 @@ class AnalyzeCaptureTest(unittest.TestCase):
         self.assertEqual([row["sequence"] for row in comparison["passive_records"]], [3, 4, 5])
         _, overlap, _ = comparison["passive_records"]
         self.assertEqual(overlap["gain_a_difference"], 0)
+        self.assertEqual(overlap["context_mismatches"], ["sky_tx_frequency_khz"])
         self.assertEqual(overlap["receipt_from_request_start_ms"], 100)
         self.assertEqual(overlap["receipt_from_reply_ms"], -100)

@@ -316,3 +316,18 @@ differences. The SNR comparison applies the traced display formula
 firmware rounding are expected. Nearby records may refer to different
 baseband observations, including when their receipt times overlap. Keep
 the target and antenna stationary during these cross-checks.
+
+The direct diagnostic also decodes TX frequency and RX bandwidth for each
+endpoint. Standard 19.2.17 DWARF identifies these at +12 and +16 in each
+76-byte baseband record. The pinned MAX getter copies the peer TX frequency
+at 0xa79a8–0xa79b8 and the Ground RX bandwidth and TX frequency at
+0xa7c3c–0xa7c5c. Comparing direct and passive values now flags differences
+in Ground TX frequency, Sky TX frequency, and Ground RX bandwidth alongside
+the signal differences. Report differences as observations because the two
+GETs can straddle a configuration change.
+
+The named baseband record fields contain no sample timestamp. Its remaining
+50 reserved bytes have no established freshness semantics. The daemon's
+`sock_dev_bb_ioctl` moves a matching reply through its pending-request list
+and sends it to the RPC client (0x961c–0x969c). That correlation supports
+query timing and does not establish when the baseband collected RF data.

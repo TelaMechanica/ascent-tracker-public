@@ -84,6 +84,12 @@ def compare_direct(samples, observations):
         if end < start:
             raise ValueError("Direct RF window reversed, possibly due to a clock correction")
         ground = direct["ground"]
+        peer = direct.get("peer", {})
+        expected_context = (
+            (ground.get("tx_frequency_khz"), "ground_tx_frequency_khz"),
+            (peer.get("tx_frequency_khz"), "sky_tx_frequency_khz"),
+            (ground.get("rx_bandwidth_raw"), "ground_rx_bandwidth_raw"),
+        )
         raw_snr = ground["snr_raw"]
         display_estimate = 1000 * log10(raw_snr / 36) if raw_snr > 0 else None
         before = next(((at, row) for at, row in reversed(samples) if at < start), None)
@@ -96,6 +102,8 @@ def compare_direct(samples, observations):
                 "receipt_from_request_start_ms": float(1000 * (at - start)),
                 "receipt_from_reply_ms": float(1000 * (at - end)),
                 "passes_preliminary_rf_checks": rf_candidate(row),
+                "context_mismatches": [field for value, field in expected_context
+                                       if value is not None and value != row[field]],
                 "gain_a_difference": row["ground_agc_a_raw"] - ground["gain_a_raw"],
                 "gain_b_difference": row["ground_agc_b_raw"] - ground["gain_b_raw"],
                 "snr_display_difference": row["ground_snr_display_raw"] - display_estimate

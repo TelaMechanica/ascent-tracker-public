@@ -241,3 +241,30 @@ the first failing check after loss and the first candidate after restoration.
 No records during an outage are reported separately from a record with an
 explicit invalid signal. The external annotations and receipt timestamps
 measure observed behavior and cannot establish an internal baseband timestamp.
+
+### Retained hardware QoS cross-check
+
+Two archived RPC captures from the operator's Downloads contain successful
+216-byte `0x0100006b` replies and separate 300-byte STATUS replies. These
+predate the MAX periodic capture work. The figures below re-decode the raw
+reply payloads using ASCENT Control's existing RF and Relay STATUS decoders.
+The older exporter labeled the DEBUG_RF payload using provisional field
+names. Its labels were not used here.
+
+| Archived observation | Work ID and role code | STATUS slot link state | Local raw SNR | Local gains A/B |
+| --- | --- | --- | --- | --- |
+| Relay two-radio capture | 0, role 1 | 2 | 201 | 22 / 23 |
+| Relay two-radio capture | 1, role 0 | 2 | 679 | 30 / 27 |
+| Disconnected single-radio capture | 0, role 1 | 0 | 0 | 0 / 0 |
+
+In the disconnected case the 216-byte reply still has a successful envelope,
+and the second record prefix contains nonzero bytes. Treat those bytes as
+unusable on a disconnected link. The status and debug replies were separate
+requests. This evidence demonstrates real per-radio QoS transport and why
+radio/link binding matters. It cannot establish MAX 19.2.17 periodic-stream
+behavior, sample freshness, antenna chain assignment, or angle response.
+
+Source file digests for custody:
+
+- Relay `bb_qos.json` — `520a14d765336e1ba5adbf7371bdb536b96052ba2aee8d6439ecdd09ab282045`
+- `bb_qos_20260829_205444.json` — `def79f5e72322a986336e901394e72a357ea142d5e810771966fc0e9edae8ad0`

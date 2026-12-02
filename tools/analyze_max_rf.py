@@ -67,6 +67,9 @@ def analyze(rows, annotations):
             reasons.append("ambiguous_or_changed_rf_context")
         if any(row["baseband_connected_raw"] != 1 for _, row in span_samples):
             reasons.append("baseband_not_confirmed_connected")
+        if any(row["ground_tx_frequency_khz"] == 0 or row["sky_tx_frequency_khz"] == 0
+               for _, row in span_samples):
+            reasons.append("missing_rf_frequency")
         if span.get("sequence_discontinuities"):
             reasons.append("ipc_sequence_discontinuity")
         comparison = {}

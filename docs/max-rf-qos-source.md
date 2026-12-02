@@ -178,3 +178,26 @@ RF outputs. It therefore provides no absolute baseband measurement age.
 The firmware variant can retain signal numbers while its connection indicator
 is false. The bench must still confirm acquisition, loss, and reconnect
 behavior before Tracker consumes the values.
+
+### Failed baseband reads
+
+The MAX getter has two distinct failure paths. If its baseband connection
+state is false, 0xa7830–0xa7840 returns before changing either output buffer.
+The producer's connection observation is separate from that check. When the
+link drops between the two observations, the periodic packet can therefore
+carry RF values from an earlier iteration with a prior connection indication.
+
+If GET DEBUG_RF itself fails, 0xa78a8–0xa78f4 clears both 40-byte output
+buffers, writes the value 1 to each SNR input, and returns failure. The
+producer at 0x9f8e0–0x9f908 saves the return value for a conditional helper,
+then continues building the periodic packet. The resulting display SNR can
+be about −15.56 on its scaled display representation and both TX frequencies
+are zero. SNR alone is ambiguous because a successful getter could provide the
+same input value. The bench analyzer excludes zero-frequency intervals even
+when the reported connection and numbers are stable.
+
+The stock periodic record carries no confirmed per-sample getter success bit.
+A successful-looking record can help characterize the bench response, while
+its readiness for actuation still depends on the loss/reconnect capture and
+a freshness bound. Preserve transition intervals in raw captures instead of
+dropping them before analysis.

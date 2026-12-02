@@ -45,3 +45,11 @@ class AnalyzeCaptureTest(unittest.TestCase):
         [trial] = analyze(self.samples, self.trials)["trials"]
         self.assertEqual(trial["exclusions"], ["baseband_not_confirmed_connected"])
         self.assertEqual(trial["comparison"], {})
+
+    def test_connected_read_failure_sentinel_cannot_pass_as_stable_rf(self):
+        for row in self.samples:
+            row.update(ground_tx_frequency_khz=0, sky_tx_frequency_khz=0,
+                       ground_snr_display_raw=-1556, ground_agc_a_raw=0, ground_agc_b_raw=0)
+        [trial] = analyze(self.samples, self.trials)["trials"]
+        self.assertEqual(trial["exclusions"], ["missing_rf_frequency"])
+        self.assertEqual(trial["comparison"], {})

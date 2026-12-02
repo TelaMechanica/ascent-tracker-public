@@ -17,7 +17,11 @@ class MaxGroundQosTest(unittest.TestCase):
     def setUp(self):
         self.record = bytearray(301)
         self.record[0] = 1
-        struct.pack_into("<I", self.record, 1, 2)
+        struct.pack_into("<iii", self.record, 1, 2, 7, 1)
+        struct.pack_into("<i", self.record, 1 + 84, 26)
+        struct.pack_into("<i", self.record, 1 + 128, 11)
+        self.record[1 + 136] = 3
+        struct.pack_into("<I", self.record, 1 + 176, 215)
         struct.pack_into("<ii", self.record, 1 + 0x44, 103, 104)
         struct.pack_into("<iiii", self.record, 1 + 0x68, -125, 77, 19, 35)
         struct.pack_into("<II", self.record, 1 + 0xC8, 5725000, 5825000)
@@ -26,6 +30,11 @@ class MaxGroundQosTest(unittest.TestCase):
     def test_ground_values_and_sky_transmit_frequency(self):
         qos = decode_max_periodic(self.record, **self.kwargs)
         self.assertEqual(qos.display_link_state_raw, 2)
+        self.assertEqual(qos.baseband_connected_raw, 1)
+        self.assertEqual(qos.sky_power_indication_raw, 26)
+        self.assertEqual(qos.ground_power_indication_raw, 11)
+        self.assertEqual(qos.ground_rx_bandwidth_raw, 3)
+        self.assertEqual(qos.producer_elapsed_ms, 215)
         self.assertEqual(qos.ground_snr_display_raw, -125)
         self.assertEqual((qos.ground_agc_a_raw, qos.ground_agc_b_raw), (19, 35))
         self.assertEqual((qos.ground_tx_frequency_khz, qos.sky_tx_frequency_khz), (5725000, 5825000))

@@ -148,9 +148,33 @@ python3 tools/analyze_max_rf.py max-qos.jsonl pointing-windows.json
 The report shows receipt cadence, value changes and the median difference for
 each metric, together with baseline drift and spread. It excludes comparisons
 with too few records, observed IPC sequence discontinuities, or changes in
-the decoded link-state/frequency context anywhere between baseline and return.
-These fields do not cover changes in power, bandwidth, peer or antenna
-routing. Record those separately. Review repeatability and resolution on both
+the decoded link, frequency, power-indication or bandwidth context anywhere
+between baseline and return. Only the affirmative raw baseband indicator (1)
+is admitted by this comparison. Record peer, power configuration and antenna
+routing separately. Review repeatability and resolution on both
 axes, then assess loss behavior and response latency from the original timed
 capture. The report does not qualify a field or promote a receipt time to
 a measurement timestamp.
+
+### Link validity and timing context
+
+The unstripped Standard 19.2.17 Ground binary
+(`28d82894a1e11f3ae59b69b1ee6d53e975bce725e0283c25e55269c620a7b99d`)
+names the fields in DWARF. The corresponding writes were independently
+checked in the pinned MAX producer. The earlier interpretation of payload
++0 as the connection indicator was incomplete. The producer separately
+writes its display classification at +0 and its connection indicator at +8.
+
+| Field | Payload offset | MAX evidence |
+| --- | --- | --- |
+| Baseband connection indicator | +8 | 0x9f83c–0x9f880 reads the connection state, with a mode-dependent extra condition, and 0x9fadc–0x9fae0 stores it. The Standard reference names it `bb_is_connect`. |
+| Sky and Ground power indications | +84 and +128 | 0x9fcc0–0x9fcc8 and 0x9fda8–0x9fdac. Retained raw. Their labels in the reference do not establish RF output power. |
+| Ground receive bandwidth indication | +136 | 0x9fdd4–0x9fdd8. Retained raw. |
+| Producer elapsed milliseconds | +176 | 0x9f814–0x9f818 and 0x9fe60–0x9fe70 subtract a start reference from the 32-bit `CLOCK_MONOTONIC_RAW` millisecond clock (0xb13b4). |
+
+The elapsed field lets bench analysis compare application emission intervals
+with captured receipt intervals. The producer reads it after collecting the
+RF outputs. It therefore provides no absolute baseband measurement age.
+The firmware variant can retain signal numbers while its connection indicator
+is false. The bench must still confirm acquisition, loss, and reconnect
+behavior before Tracker consumes the values.

@@ -15,11 +15,16 @@ RECORD_SIZE = 301
 @dataclass(frozen=True)
 class GroundQos:
     display_link_state_raw: int
+    baseband_connected_raw: int
     ground_snr_display_raw: int
     ground_agc_a_raw: int
     ground_agc_b_raw: int
     ground_tx_frequency_khz: int
     sky_tx_frequency_khz: int
+    sky_power_indication_raw: int
+    ground_power_indication_raw: int
+    ground_rx_bandwidth_raw: int
+    producer_elapsed_ms: int
 
 
 def decode_max_periodic(record: bytes, *, ground_sha256: str) -> GroundQos:
@@ -35,7 +40,12 @@ def decode_max_periodic(record: bytes, *, ground_sha256: str) -> GroundQos:
     snr, _, gain_a, gain_b = struct.unpack_from("<iiii", record, 1 + 0x68)
     ground_tx, sky_tx = struct.unpack_from("<II", record, 1 + 0xC8)
     link_state, = struct.unpack_from("<I", record, 1)
-    return GroundQos(link_state, snr, gain_a, gain_b, ground_tx, sky_tx)
+    connected, = struct.unpack_from("<i", record, 1 + 8)
+    sky_power, = struct.unpack_from("<i", record, 1 + 84)
+    ground_power, = struct.unpack_from("<i", record, 1 + 128)
+    elapsed, = struct.unpack_from("<I", record, 1 + 176)
+    return GroundQos(link_state, connected, snr, gain_a, gain_b, ground_tx, sky_tx,
+                     sky_power, ground_power, record[1 + 136], elapsed)
 
 
 def iter_capture(source, *, ground_sha256):

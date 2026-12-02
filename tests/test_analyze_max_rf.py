@@ -8,8 +8,10 @@ from analyze_max_rf import analyze
 
 class AnalyzeCaptureTest(unittest.TestCase):
     def setUp(self):
-        self.samples = [dict(received_at_unix_s=str(n), sequence_delta=1,
-                             display_link_state_raw=2, ground_tx_frequency_khz=5800000,
+        self.samples = [dict(received_at_unix_s=str(n), sequence_delta=1, producer_elapsed_ms=n * 190,
+                             display_link_state_raw=2, baseband_connected_raw=1,
+                             sky_power_indication_raw=5, ground_power_indication_raw=6,
+                             ground_rx_bandwidth_raw=7, ground_tx_frequency_khz=5800000,
                              sky_tx_frequency_khz=5820000, ground_snr_display_raw=100 + n,
                              ground_agc_a_raw=12 if n < 4 or n >= 8 else 8, ground_agc_b_raw=20)
                         for n in range(11)]
@@ -22,6 +24,7 @@ class AnalyzeCaptureTest(unittest.TestCase):
         self.assertEqual(trial["comparison"]["ground_agc_b_raw"]["probe_minus_baseline_median"], 0)
         self.assertEqual(trial["comparison"]["ground_snr_display_raw"]["baseline_drift"], 8)
         self.assertEqual(trial["windows"]["before"]["median_receipt_interval_ms"], 1000)
+        self.assertEqual(trial["windows"]["before"]["median_producer_interval_ms"], 190)
 
     def test_excludes_context_or_sequence_change_between_windows(self):
         self.samples[3]["sky_tx_frequency_khz"] = 5840000
@@ -34,4 +37,11 @@ class AnalyzeCaptureTest(unittest.TestCase):
     def test_missing_intervals_dont_produce_comparison(self):
         [trial] = analyze(self.samples[:6], self.trials)["trials"]
         self.assertIn("insufficient_records", trial["exclusions"])
+        self.assertEqual(trial["comparison"], {})
+
+    def test_rejects_stable_disconnected_metrics(self):
+        for row in self.samples:
+            row["baseband_connected_raw"] = 0
+        [trial] = analyze(self.samples, self.trials)["trials"]
+        self.assertEqual(trial["exclusions"], ["baseband_not_confirmed_connected"])
         self.assertEqual(trial["comparison"], {})

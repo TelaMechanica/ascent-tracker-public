@@ -7,7 +7,10 @@ from pathlib import Path
 from statistics import median
 
 METRICS = ("ground_snr_display_raw", "ground_agc_a_raw", "ground_agc_b_raw")
-LINK_FIELDS = ("display_link_state_raw", "ground_tx_frequency_khz", "sky_tx_frequency_khz")
+LINK_FIELDS = ("display_link_state_raw", "baseband_connected_raw",
+               "ground_tx_frequency_khz", "sky_tx_frequency_khz",
+               "sky_power_indication_raw", "ground_power_indication_raw",
+               "ground_rx_bandwidth_raw")
 
 
 def timestamp(value):
@@ -24,11 +27,14 @@ def summarize(samples):
     if not samples:
         return {"records": 0}
     times = [time for time, _ in samples]
+    elapsed = [row["producer_elapsed_ms"] for _, row in samples]
+    producer_steps = [(b - a) % 2**32 for a, b in zip(elapsed, elapsed[1:])]
     metrics = {field: [row[field] for _, row in samples] for field in METRICS}
     return {
         "records": len(samples),
         "median_receipt_interval_ms": float(1000 * median(
             [after - before for before, after in zip(times, times[1:])])) if len(times) > 1 else None,
+        "median_producer_interval_ms": median(producer_steps) if producer_steps else None,
         "sequence_discontinuities": sum(row["sequence_delta"] != 1 for _, row in samples[1:]),
         "observed_link_contexts": sorted({tuple(row[field] for field in LINK_FIELDS)
                                           for _, row in samples}),
@@ -52,12 +58,15 @@ def analyze(rows, annotations):
         windows = [summarize([(time, row) for time, row in samples if start <= time < end])
                    for start, end in intervals]
         start, end = intervals[0][0], intervals[-1][1]
-        span = summarize([(time, row) for time, row in samples if start <= time < end])
+        span_samples = [(time, row) for time, row in samples if start <= time < end]
+        span = summarize(span_samples)
         reasons = []
         if any(window["records"] < 3 for window in windows):
             reasons.append("insufficient_records")
         if len(span.get("observed_link_contexts", [])) != 1:
             reasons.append("ambiguous_or_changed_rf_context")
+        if any(row["baseband_connected_raw"] != 1 for _, row in span_samples):
+            reasons.append("baseband_not_confirmed_connected")
         if span.get("sequence_discontinuities"):
             reasons.append("ipc_sequence_discontinuity")
         comparison = {}

@@ -28,7 +28,8 @@ def read_reply(read_exact, request, size):
     header = read_exact(18)
     wanted = size.to_bytes(4, "little")
     if (len(header) != 18 or header[0] != 0xAA or header[1:5] != wanted
-            or header[5:17] != request[5:17] or reduce(xor, header, 0) != 0xFF):
+            or header[5:9] != request[5:9] or header[13:17] != bytes(4)
+            or reduce(xor, header, 0) != 0xFF):
         raise ValueError("Ascent RPC reply header did not match the read")
     tail = read_exact(size + 1)
     if len(tail) != size + 1 or tail[-1] != 0xBB:

@@ -275,8 +275,8 @@ The existing ASCENT Control Ground RPC uses loopback TCP 50000 on the VRX,
 with fixed STATUS and DEBUG_RF request frames defined by the same contract
 used for Relay. For an authorized bench, `tools/read_max_rf_rpc.py --ground-pid
 PID` takes one observation using only those GETs. It checks that the pinned
-Ground executable owns the listener, validates the reply command, work ID,
-result, checksum and length, and brackets DEBUG_RF with linked STATUS for the
+Ground executable owns the listener, validates the reply command, result,
+checksum and length, and brackets DEBUG_RF with linked STATUS for the
 same local and peer IDs. It records the monotonic interval of the RF request.
 
 Use this diagnostic alongside the passive feed at fixed angles. A validated
@@ -284,3 +284,10 @@ RPC response exposes read failure more directly than GlassesUI's numeric
 fallback. The separate STATUS reads can miss a change followed by a return
 between requests. The raw RF values may also originate in a baseband cache.
 The direct probe runs once and remains outside the automatic tracker.
+
+Archived Relay replies contain nonzero values in reply header bytes 9–12
+even when request work ID is zero (STATUS 2126 and DEBUG_RF 2130 in the
+retained run). The diagnostic uses a single request per TCP connection
+and leaves those reply bytes uninterpreted. Replay of those archived
+replies checks framing against real transport bytes. The replay uses the
+same saved STATUS reply on both sides, so it cannot verify live bracketing.

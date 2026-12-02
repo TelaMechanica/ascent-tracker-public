@@ -11,6 +11,7 @@ class MaxRfRpcTest(unittest.TestCase):
     def test_fixed_reply_correlation(self):
         header = bytearray(STATUS[:18])
         header[1:5] = (300).to_bytes(4, "little")
+        header[9:13] = (2126).to_bytes(4, "big")
         header[17] = reduce(xor, header[:17], 0xFF)
         reply = bytes(header) + bytes(300) + b"\xbb"
         self.assertEqual(read_reply(BytesIO(reply).read, STATUS, 300), bytes(300))
